@@ -1,60 +1,48 @@
-"""
-Configuration management for TrustedFact backend.
-Loads environment variables and defines application settings.
-"""
-
-from pydantic_settings import BaseSettings
+"""Application configuration helpers for TrustedFact backend."""
+from functools import lru_cache
 from typing import List, Optional
-import os
+
+from pydantic import BaseModel, Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    """Application settings loaded from environment variables."""
-    
-    # API Keys
-    google_fact_check_api_key: Optional[str] = None
-    
-    # Model Configuration
-    nli_model_name: str = "typeform/distilbert-base-uncased-mnli"
-    model_cache_dir: str = "./models"
-    use_gpu: bool = False
-    
-    # OCR Configuration
-    ocr_engine: str = "paddleocr"  # Options: "paddleocr", "tesseract"
-    
-    # Web Scraping Configuration
-    max_search_results: int = 3
-    scraping_timeout: int = 10
-    user_agent: str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
-    
-    # Credible Sources Whitelist
-    credible_domains: List[str] = [
-        # News Organizations
-        "reuters.com", "apnews.com", "bbc.com", "npr.org", "cbsnews.com",
-        "nytimes.com", "washingtonpost.com", "theguardian.com", "aljazeera.com",
-        # Government & Health
-        "who.int", "cdc.gov", "pib.gov.in", "nih.gov", "fda.gov", "gov.uk",
-        # Academic & Scientific
-        "ncbi.nlm.nih.gov", "nature.com", "sciencedirect.com", "springer.com",
-        "ieee.org", "arxiv.org", "pubmed.gov",
-        # Fact-Checking Organizations
-        "snopes.com", "factcheck.org", "politifact.com", "fullfact.org",
-        "africacheck.org", "checkyourfact.com"
-    ]
-    
-    # API Rate Limits
-    fact_check_api_timeout: int = 5
-    max_retries: int = 3
-    
-    # Application Settings
-    app_name: str = "TrustedFact"
-    app_version: str = "1.0.0"
-    debug: bool = False
-    
-    class Config:
-        env_file = ".env"
-        env_file_encoding = "utf-8"
+    """Settings loaded from environment variables or .env file."""
+
+    fact_check_api_key: Optional[str] = Field(
+        default=None, description="Google FactCheckTools API key"
+    )
+    fact_check_language: str = Field(default="en")
+    fact_check_publisher_filter: Optional[str] = Field(
+        default=None,
+        description=(
+            "Optional domain passed to reviewPublisherSiteFilter to limit fact-check sources."
+        ),
+    )
+    fact_check_max_results: int = Field(default=3, ge=1, le=10)
+    serp_max_results: int = Field(default=3, ge=1, le=5)
+    serp_timeout_seconds: int = Field(default=15)
+    allowed_origins: List[str] = Field(
+        default_factory=lambda: [
+            "http://localhost:5173",
+            "http://127.0.0.1:5173",
+            "http://localhost:4173",
+            "http://localhost:3000",
+        ],
+        description="CORS origins permitted to call the API.",
+    )
+    huggingface_model_name: str = Field(
+        default="cross-encoder/nli-deberta-v3-small",
+        description="Small open-source transformer for entailment scoring.",
+    )
+    enable_ocr: bool = Field(default=True)
+    log_level: str = Field(default="INFO")
+
+    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8")
 
 
-# Global settings instance
-settings = Settings()
+@lru_cache(maxsize=1)
+def get_settings() -> Settings:
+    """Return singleton settings instance."""
+
+    return Settings()

@@ -1,429 +1,165 @@
-# TrustedFact - AI-Powered Fact Verification
+# TrustedFact
 
-![TrustedFact](https://img.shields.io/badge/version-1.0.0-blue.svg)
-![License](https://img.shields.io/badge/license-MIT-green.svg)
-![Python](https://img.shields.io/badge/python-3.8+-blue.svg)
-![React](https://img.shields.io/badge/react-18.2-blue.svg)
+TrustedFact is a lightweight fact-verification assistant that accepts free-form claims, URLs, or images. The FastAPI backend orchestrates OCR, fact-check lookups, SERP evidence gathering, and a compact HuggingFace NLI model (≤1B params). The React + Tailwind frontend guides users through submitting content and reviewing verdicts, evidence links, and confidence scores.
 
-A full-stack web application that enables users to submit claims (text, URLs, or images with text) and receive automated fact-checking verdicts with evidence, source links, and confidence scores.
+## Features
+- **Multi-modal intake** – Text, URLs (auto-scraped summary), and images (PaddleOCR) are unified into a normalized claim.
+- **Layered verification** – First attempts Google Fact Check Claim Search (free tier). If no verdict, falls back to a local `cross-encoder/nli-deberta-v3-small` entailment model.
+- **Evidence gathering** – Scrapes DuckDuckGo SERPs, filters by a curated whitelist (Reuters, WHO, PIB, etc.), and extracts high-signal snippets.
+- **Transparent output** – Verdict (True/False/Uncertain), aggregated confidence, evidence cards with reliability scores, entailment metrics, timestamps, and request IDs.
+- **Privacy-aware** – No persistence layer; only minimal structured logs with request IDs.
 
-## 🌟 Features
-
-- **Multi-Input Support**: Submit claims via text, URL, or image upload
-- **OCR Text Extraction**: Extract text from images using PaddleOCR or Tesseract
-- **Fact-Check API Integration**: Primary verification using Google Fact Check API
-- **ML-Based Verification**: Fallback to local NLI models (DistilBERT) for claims not in API
-- **Web Scraping**: Retrieve evidence from credible sources via DuckDuckGo search
-- **Source Credibility Filtering**: Hardcoded whitelist of reliable news, government, and academic sources
-- **Confidence Scoring**: Transparent confidence metrics based on evidence quality
-- **No Authentication Required**: Minimal friction for users
-- **Beautiful UI**: Modern, responsive design with glassmorphism and smooth animations
-
-## 📋 Table of Contents
-
-- [Architecture](#architecture)
-- [Prerequisites](#prerequisites)
-- [Installation](#installation)
-- [Configuration](#configuration)
-- [Running the Application](#running-the-application)
-- [API Documentation](#api-documentation)
-- [Technology Stack](#technology-stack)
-- [Project Structure](#project-structure)
-- [Troubleshooting](#troubleshooting)
-- [Contributing](#contributing)
-- [License](#license)
-
-## 🏗️ Architecture
-
-```
-┌─────────────┐
-│   Frontend  │  React + Vite + Tailwind
-│  (Port 3000)│
-└──────┬──────┘
-       │ HTTP
-       ▼
-┌─────────────┐
-│   Backend   │  FastAPI
-│  (Port 8000)│
-└──────┬──────┘
-       │
-       ├─────► Google Fact Check API
-       │
-       ├─────► Web Scraper (DuckDuckGo)
-       │
-       ├─────► OCR Engine (PaddleOCR/Tesseract)
-       │
-       └─────► ML Model (HuggingFace NLI)
-```
-
-### Verification Pipeline
-
-1. **Input Processing**: Extract claim from text, URL, or image (OCR)
-2. **Primary Verification**: Query Google Fact Check API
-3. **Fallback (if API unavailable)**:
-   - Search claim via DuckDuckGo
-   - Scrape top-3 credible sources
-   - Extract evidence snippets
-   - Run local NLI model for verification
-4. **Result Compilation**: Combine verdicts, calculate confidence, return sources
-
-## 📦 Prerequisites
-
-### Backend
-
-- Python 3.8 or higher
-- pip (Python package manager)
-- (Optional) CUDA-capable GPU for faster ML inference
-
-### Frontend
-
-- Node.js 16 or higher
-- npm or yarn
-
-### Optional
-
-- Google Cloud Platform account (for Fact Check API key)
-- Tesseract OCR installed (if not using PaddleOCR)
-
-## 🚀 Installation
-
-### 1. Clone / Navigate to Project
-
-```bash
-cd trustedfact
-```
-
-### 2. Backend Setup
-
-```bash
-cd backend
-
-# Create virtual environment (recommended)
-python -m venv venv
-
-# Activate virtual environment
-# Windows:
-venv\Scripts\activate
-# Linux/Mac:
-source venv/bin/activate
-
-# Install dependencies
-pip install -r requirements.txt
-```
-
-**Note**: Installing PaddleOCR and PyTorch may take several minutes depending on your internet connection.
-
-### 3. Frontend Setup
-
-```bash
-cd ../frontend
-
-# Install dependencies
-npm install
-```
-
-## ⚙️ Configuration
-
-### Backend Configuration
-
-1. Copy the example environment file:
-
-```bash
-cd backend
-copy .env.example .env
-```
-
-2. Edit `.env` and configure settings:
-
-```env
-# Google Fact Check API (optional but recommended)
-# Get your API key from: https://console.cloud.google.com/
-GOOGLE_FACT_CHECK_API_KEY=your_api_key_here
-
-# Model Configuration
-NLI_MODEL_NAME=typeform/distilbert-base-uncased-mnli
-USE_GPU=false
-
-# OCR Engine (paddleocr or tesseract)
-OCR_ENGINE=paddleocr
-
-# Application Settings
-DEBUG=false
-```
-
-### Google Fact Check API Setup (Optional)
-
-1. Go to [Google Cloud Console](https://console.cloud.google.com/)
-2. Create a new project or select an existing one
-3. Enable the **Fact Check Tools API**
-4. Create credentials (API Key)
-5. Copy the API key to your `.env` file
-
-**Note**: The application will work without the API key by using the local ML model fallback.
-
-### Frontend Configuration
-
-Create `.env` in the frontend directory (optional):
-
-```env
-VITE_API_URL=http://localhost:8000
-```
-
-## 🏃 Running the Application
-
-### Start Backend
-
-```bash
-cd backend
-python -m uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
-```
-
-The backend API will be available at `http://localhost:8000`
-
-You can view the auto-generated API documentation at:
-- Swagger UI: `http://localhost:8000/docs`
-- ReDoc: `http://localhost:8000/redoc`
-
-### Start Frontend
-
-In a new terminal:
-
-```bash
-cd frontend
-npm run dev
-```
-
-The frontend will be available at `http://localhost:3000`
-
-### Access the Application
-
-Open your browser and navigate to `http://localhost:3000`
-
-## 📚 API Documentation
-
-### Endpoints
-
-#### `GET /health`
-
-Health check endpoint.
-
-**Response:**
-```json
-{
-  "status": "healthy",
-  "app_name": "TrustedFact",
-  "version": "1.0.0",
-  "timestamp": "2025-11-28T01:08:15+05:30"
-}
-```
-
-#### `POST /verify`
-
-Verify a claim from text, URL, or image.
-
-**Request (multipart/form-data):**
-
-- `claim` (string, optional): Text claim to verify
-- `url` (string, optional): URL containing claim
-- `image` (file, optional): Image file with text claim
-
-**Example using curl:**
-
-```bash
-# Text claim
-curl -X POST http://localhost:8000/verify \
-  -F "claim=COVID-19 vaccines are effective"
-
-# URL
-curl -X POST http://localhost:8000/verify \
-  -F "url=https://www.reuters.com/article/example"
-
-# Image
-curl -X POST http://localhost:8000/verify \
-  -F "image=@claim_image.jpg"
-```
-
-**Response:**
-```json
-{
-  "claim": "COVID-19 vaccines are effective",
-  "verdict": "True",
-  "confidence": 0.89,
-  "sources": [
-    {
-      "title": "CDC: COVID-19 Vaccines Effectiveness",
-      "url": "https://www.cdc.gov/coronavirus/vaccines",
-      "domain": "cdc.gov",
-      "reliability_score": 0.95,
-      "snippet": "COVID-19 vaccines are effective at preventing severe illness...",
-      "publisher": "CDC"
-    }
-  ],
-  "methodology": "Google Fact Check API",
-  "timestamp": "2025-11-28T01:08:15+05:30",
-  "input_type": "text",
-  "api_used": true
-}
-```
-
-**Verdict Types:**
-- `True`: Claim is factually accurate
-- `False`: Claim is factually incorrect
-- `Uncertain`: Mixed evidence or partial truth
-- `Unverifiable`: Insufficient evidence to determine
-
-## 🛠️ Technology Stack
-
-### Backend
-
-- **Framework**: FastAPI 0.104.1
-- **ML Library**: HuggingFace Transformers 4.35.2
-- **ML Model**: DistilBERT-MNLI (~250M parameters)
-- **OCR**: PaddleOCR 2.7.0 (primary), Tesseract (fallback)
-- **Web Scraping**: BeautifulSoup4, Requests
-- **Validation**: Pydantic 2.5.0
-
-### Frontend
-
-- **Framework**: React 18.2
-- **Build Tool**: Vite 5.0
-- **Styling**: Tailwind CSS 3.3
-- **HTTP Client**: Axios 1.6
-- **Font**: Inter (Google Fonts)
-
-## 📁 Project Structure
-
+## Project structure
 ```
 trustedfact/
 ├── backend/
 │   ├── app/
-│   │   ├── __init__.py
-│   │   ├── main.py              # FastAPI app & endpoints
-│   │   ├── config.py            # Configuration management
-│   │   ├── models.py            # Pydantic models
-│   │   ├── ocr.py               # OCR text extraction
-│   │   ├── fact_check.py        # Google Fact Check API
-│   │   ├── model_inference.py   # HuggingFace NLI model
-│   │   ├── serp_scraper.py      # Web scraping
-│   │   └── source_filter.py     # Credibility filtering
+│   │   ├── config.py
+│   │   ├── fact_check.py
+│   │   ├── main.py
+│   │   ├── model_inference.py
+│   │   ├── ocr.py
+│   │   ├── serp_scraper.py
+│   │   └── source_filter.py
 │   ├── requirements.txt
-│   ├── .env.example
-│   └── README.md
-│
+│   └── .env.example
 ├── frontend/
-│   ├── src/
-│   │   ├── components/
-│   │   │   ├── ClaimInput.jsx       # Multi-input form
-│   │   │   ├── VerdictDisplay.jsx   # Results display
-│   │   │   ├── EvidenceSources.jsx  # Source cards
-│   │   │   └── LoadingSpinner.jsx   # Loading state
-│   │   ├── App.jsx                  # Main component
-│   │   ├── main.jsx                 # Entry point
-│   │   └── index.css                # Global styles
-│   ├── public/
 │   ├── index.html
 │   ├── package.json
-│   ├── vite.config.js
-│   ├── tailwind.config.js
-│   └── postcss.config.js
-│
-└── README.md                        # This file
+│   ├── src/
+│   │   ├── App.jsx
+│   │   ├── components/
+│   │   ├── pages/
+│   │   ├── utils/
+│   │   └── index.css
+│   └── .env.example
+├── tests/
+│   ├── backend/
+│   │   ├── test_main.py
+│   │   └── test_source_filter.py
+│   └── frontend/
+│       ├── ClaimForm.test.jsx
+│       ├── ResultPanel.test.jsx
+│       └── setupTests.js
+└── README.md
 ```
 
-## 🐛 Troubleshooting
+## Requirements
+- Python 3.10+
+- Node.js 18+
+- For OCR: PaddleOCR requires PaddlePaddle; pip installs both CPU wheels. No external binaries.
 
-### Backend Issues
-
-**Issue**: `ModuleNotFoundError: No module named 'paddleocr'`
-
-Solution:
+## Backend setup
 ```bash
-pip install paddleocr paddlepaddle
+cd trustedfact/backend
+python -m venv .venv
+. .venv/Scripts/activate  # PowerShell: .venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+cp .env.example .env
+# edit FACT_CHECK_API_KEY or leave blank to skip external API
+python -m nltk.downloader punkt  # needed by newspaper3k
+uvicorn app.main:app --reload --port 8000
 ```
 
-**Issue**: `RuntimeError: No OCR engine available`
+### Environment variables (`backend/.env`)
+| Name | Description |
+| -- | -- |
+| `FACT_CHECK_API_KEY` | Google FactCheckTools API key (optional but recommended). |
+| `FACT_CHECK_LANGUAGE` | ISO language code, default `en`. |
+| `FACT_CHECK_PUBLISHER_FILTER` | Optional domain to restrict reviews (passes `reviewPublisherSiteFilter`). |
+| `HUGGINGFACE_MODEL_NAME` | Small entailment model. Defaults to `cross-encoder/nli-deberta-v3-small`. |
+| `ALLOWED_ORIGINS` | Override default CORS list by editing `config.py` if needed. |
 
-Solution: Install Tesseract OCR
-- Windows: Download from https://github.com/tesseract-ocr/tesseract
-- Linux: `sudo apt-get install tesseract-ocr`
-- Mac: `brew install tesseract`
-
-Then set environment variable:
-```env
-OCR_ENGINE=tesseract
+### API contract
+- **Endpoint**: `POST /api/claims/analyze`
+- **Content-Type**: `multipart/form-data`
+- **Fields**:
+  - `claim_text` (optional string)
+  - `claim_url` (optional URL string)
+  - `image` (optional image file)
+- **Response example**:
+```json
+{
+  "requestId": "f2cf...",
+  "claim": "WHO declared ...",
+  "verdict": "True",
+  "confidence": 0.91,
+  "notes": "Google Fact Check verdict",
+  "timestamp": "2025-11-28T09:02:00.123456+00:00",
+  "evidence": [
+    {
+      "title": "WHO statement",
+      "source": "who.int",
+      "url": "https://who.int/...",
+      "snippet": "WHO director-general ...",
+      "reliability": 0.94,
+      "fromFactCheck": true
+    }
+  ]
+}
 ```
 
-**Issue**: `torch.cuda.OutOfMemoryError`
-
-Solution: Disable GPU inference:
-```env
-USE_GPU=false
-```
-
-**Issue**: Google Fact Check API returns 403
-
-Solution: Verify your API key is correct and the Fact Check Tools API is enabled in Google Cloud Console.
-
-### Frontend Issues
-
-**Issue**: `Cannot connect to backend`
-
-Solution: Ensure backend is running on port 8000:
+## Frontend setup
 ```bash
-cd backend
-python -m uvicorn app.main:app --reload
+cd trustedfact/frontend
+npm install
+cp .env.example .env  # optional: customize VITE_API_BASE_URL
+npm run dev
 ```
+The dev server runs on `http://localhost:5173` and proxies requests directly to the backend URL configured in `VITE_API_BASE_URL`.
 
-**Issue**: CORS errors
+## Automated testing
 
-Solution: The backend already has CORS configured for development. If issues persist, check the `CORSMiddleware` configuration in `backend/app/main.py`.
+- **Backend (pytest)**
+  ```bash
+  cd trustedfact
+  python -m venv .venv && . .venv/Scripts/activate  # if not already active
+  pip install -r backend/requirements.txt
+  pytest tests/backend
+  ```
+  The suite stubs external services (FactCheck API, SERP scraping, OCR, HuggingFace models) so it runs quickly and deterministically. Add `-vv --maxfail=1` for verbose output or `--cov=app` to inspect coverage.
 
-### Model Download Issues
+- **Frontend (Vitest + Testing Library)**
+  ```bash
+  cd trustedfact/frontend
+  npm install
+  npm run test          # watch mode
+  npm run test:run      # single run with coverage summary
+  ```
+  Vitest is configured to locate shared tests under `../tests/frontend` and uses jsdom plus `@testing-library/jest-dom` assertions.
 
-**Issue**: HuggingFace model download is slow or fails
+## Manual end-to-end scenario
+1. Start the backend (`uvicorn app.main:app --reload --port 8000`) and ensure `.env` carries your FactCheck API key (optional) plus HuggingFace model name.
+2. Launch the frontend dev server (`npm run dev`) and visit `http://localhost:5173`.
+3. Submit a short textual claim (e.g., "WHO says heat waves will intensify") and confirm:
+   - Loader displays while the request is running.
+   - Verdict card fills with model or fact-check results.
+   - Evidence cards show reliability, entailment/contradiction chips, and outbound links.
+4. Repeat with an image or URL. Observe OCR extraction (claim field auto-populates) and SERP evidence from whitelisted domains.
+5. Inspect browser dev tools for the network call to `/api/claims/analyze` to validate payload and response latency.
 
-Solution:
-1. Ensure you have a stable internet connection
-2. The model (~270MB) will be cached after first download
-3. Set a custom cache directory:
-```env
-MODEL_CACHE_DIR=/path/to/cache
-```
+## Verification pipeline
+1. **Input normalization** – Merge user text, extracted text from a provided URL, and OCR output (PaddleOCR with angle classification). Reject empty submissions.
+2. **Fact-check lookup** – Call Google Fact Check API when `FACT_CHECK_API_KEY` is configured. Map textual ratings to discrete verdicts and confidence weights.
+3. **Evidence scraping** – Use DuckDuckGo HTML SERPs; filter results via `source_filter.CREDIBLE_SOURCES`. Fetch article previews (requests + BeautifulSoup) and extract relevant sentences.
+4. **Model inference** – Score claim vs. snippet pairs using `cross-encoder/nli-deberta-v3-small` ( ~184M params). Aggregate entailment minus contradiction to produce fallback verdicts.
+5. **Response packaging** – Combine fact-check evidence (if any), SERP cards, reliability scores, entailment metrics, UTC timestamp, and request IDs for the UI.
 
-## 🤝 Contributing
+## Security and privacy considerations
+- No user data persistence; evidence and OCR text live only in memory per request.
+- Minimal logs (request IDs + verdict path) help troubleshooting without storing content.
+- Input validation ensures at least one modality is provided before invoking downstream services.
+- Source whitelist prevents low-quality sites from influencing conclusions.
 
-Contributions are welcome! Please follow these steps:
+## Extensibility ideas
+1. Add light-rate limiting (e.g., FastAPI dependencies) to protect public deployments.
+2. Expand the whitelist or integrate transparent scoring using Media Bias/Fact Check datasets.
+3. Include optional browser extension for one-click claim submission.
 
-1. Fork the repository
-2. Create a feature branch (`git checkout -b feature/amazing-feature`)
-3. Commit your changes (`git commit -m 'Add amazing feature'`)
-4. Push to the branch (`git push origin feature/amazing-feature`)
-5. Open a Pull Request
+## Testing the pipeline
+With both servers running:
+1. Navigate to `http://localhost:5173`.
+2. Provide a short claim or paste a URL.
+3. Watch the verdict, evidence cards, and entailment metrics update live.
 
-## 📄 License
-
-This project is licensed under the MIT License.
-
-## ⚠️ Disclaimer
-
-TrustedFact is provided as a tool to assist with fact-checking, but results should not be considered definitive proof of truth or falsehood. Always:
-
-- Verify critical information from multiple authoritative sources
-- Consider the context and nuance of claims
-- Use human judgment in conjunction with automated tools
-- Be aware that ML models can make mistakes
-
-## 🙏 Acknowledgments
-
-- Google Fact Check Tools API
-- HuggingFace Transformers
-- PaddleOCR team
-- Open-source community
-
-## 📧 Support
-
-For issues, questions, or suggestions, please open an issue on GitHub.
-
----
-
-**Built with ❤️ for truth and transparency**
+Enjoy building with TrustedFact!
